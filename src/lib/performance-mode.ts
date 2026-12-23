@@ -21,7 +21,7 @@ type NavigatorWithBattery = Navigator & {
 
 export function getPerformanceProfile(): PerformanceProfile {
   if (typeof window === 'undefined') {
-    return { batterySaver: false, coarsePointer: false, reducedMotion: false, dprCap: 1.5, fps: 30, mapSamples: 16000 };
+    return { batterySaver: false, coarsePointer: false, reducedMotion: false, dprCap: 1.5, fps: 60, mapSamples: 16000 };
   }
 
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
@@ -35,7 +35,7 @@ export function getPerformanceProfile(): PerformanceProfile {
     coarsePointer,
     reducedMotion,
     dprCap: batterySaver || coarsePointer ? 1 : 1.5,
-    fps: 30,
+    fps: coarsePointer ? 30 : batterySaver ? 45 : 60,
     mapSamples: batterySaver ? 8000 : coarsePointer ? 8000 : 16000,
   };
 }

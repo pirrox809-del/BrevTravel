@@ -166,9 +166,7 @@ export function GlobeCdn({
       arcColor: [0, 0, 0],
       arcWidth: 0.5, arcHeight: 0.25, opacity: 0.7,
     })
-    // Phones: throttle the render loop to ~30fps (half the draw calls,
-    // imperceptible on a slowly rotating globe) and double the per-frame
-    // rotation step so the visual speed stays identical.
+    // Adaptive render loop: 60 FPS plugged in, 45 FPS on battery, 30 FPS on mobile.
     let lastT = 0
     function animate(ts: number) {
       animationId = requestAnimationFrame(animate)
@@ -176,9 +174,10 @@ export function GlobeCdn({
 
       const profile = getPerformanceProfile()
       if (profile.reducedMotion) return
-      if (profile.coarsePointer && ts - lastT < 33) return
+      const frameBudget = 1000 / profile.fps
+      if (ts - lastT < frameBudget) return
       lastT = ts
-      if (!isPausedRef.current) phi += coarse ? speed * 2 : speed
+      if (!isPausedRef.current) phi += speed * (60 / profile.fps)
       globe!.update({
         phi: phi + phiOffsetRef.current + dragOffset.current.phi,
         theta: 0.2 + thetaOffsetRef.current + dragOffset.current.theta,

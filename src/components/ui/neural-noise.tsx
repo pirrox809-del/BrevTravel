@@ -209,6 +209,7 @@ export function NeuralNoise({
     const now = performance.now();
     if (now - lastDrawRef.current < frameBudget) return;
     lastDrawRef.current = now;
+    // Keep a consistent, responsive pointer-follow feel at 60/45/30 FPS.
     pointer.current.x += (pointer.current.tX - pointer.current.x) * 0.36;
     pointer.current.y += (pointer.current.tY - pointer.current.y) * 0.36;
     drawFrame();
@@ -271,12 +272,7 @@ export function NeuralNoise({
     window.addEventListener('resize', resizeListener);
 
     const profile = getPerformanceProfile();
-    if (coarse) {
-      // Mobile keeps a static frame to protect phone batteries.
-      pointer.current.x = window.innerWidth / 2;
-      pointer.current.y = window.innerHeight / 2;
-      drawFrame();
-    } else if (profile.reducedMotion) {
+    if (profile.reducedMotion) {
       pointer.current.x = window.innerWidth / 2;
       pointer.current.y = window.innerHeight / 2;
       drawFrame();
