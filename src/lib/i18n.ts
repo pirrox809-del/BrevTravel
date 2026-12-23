@@ -43,7 +43,7 @@ type Dict = typeof MESSAGES.en;
 const MESSAGES = {
   en: {
     // Header / chrome
-    'app.title': 'Global Travel Dashboard',
+    'app.title': 'HolyTravel',
     'app.subtitle': '250 countries · live weather, FX & advisories',
     'app.aiCurated': 'curated',
     // Selector
@@ -60,8 +60,8 @@ const MESSAGES = {
     'empty.hint': 'Or search the dropdown above. First visit to each country generates its travel brief.',
     // Intro / landing screen
     'intro.badge': '250 countries · 4 languages · live data',
-    'intro.title1': 'Global Travel',
-    'intro.title2': 'Dashboard',
+    'intro.title1': 'HolyTravel',
+    'intro.title2': '',
     'intro.subtitle': 'Every country, one page.',
     'intro.body': 'Weather, exchange rates, advisories, and local info for 250 countries.',
     'intro.cta': 'Get started',
@@ -393,7 +393,7 @@ const MESSAGES = {
     'guardian.notifTestBody': 'Test alert — everything works. You’ll be notified when you enter a new country.',
   },
   es: {
-    'app.title': 'Panel de Viajes Global',
+    'app.title': 'HolyTravel',
     'app.subtitle': '250 países · clima, divisas y avisos en vivo',
     'app.aiCurated': 'curado',
     'selector.loading': 'Cargando países…',
@@ -408,8 +408,8 @@ const MESSAGES = {
     'empty.hint': 'O busca en el desplegable de arriba. La primera visita a cada país genera su guía de viaje.',
     // Intro / landing screen
     'intro.badge': '250 países · 4 idiomas · datos en vivo',
-    'intro.title1': 'Panel de Viajes',
-    'intro.title2': 'Global',
+    'intro.title1': 'HolyTravel',
+    'intro.title2': '',
     'intro.subtitle': 'Cada país, un panel.',
     'intro.body': 'Clima, tipos de cambio, avisos e info local para 250 países.',
     'intro.cta': 'Empezar',
@@ -730,7 +730,7 @@ const MESSAGES = {
     'guardian.notifTestBody': 'Alerta de prueba — todo funciona. Recibirás un aviso cuando entres en un nuevo país.',
   },
   it: {
-    'app.title': 'Dashboard Viaggi Globale',
+    'app.title': 'HolyTravel',
     'app.subtitle': '250 paesi · meteo, cambi e avvisi in tempo reale',
     'app.aiCurated': 'curato',
     'selector.loading': 'Caricamento paesi…',
@@ -745,8 +745,8 @@ const MESSAGES = {
     'empty.hint': 'Oppure cerca nel menu a tendina sopra. La prima visita a ogni paese genera la sua guida di viaggio.',
     // Intro / schermata iniziale
     'intro.badge': '250 paesi · 4 lingue · dati live',
-    'intro.title1': 'Dashboard Viaggi',
-    'intro.title2': 'Globale',
+    'intro.title1': 'HolyTravel',
+    'intro.title2': '',
     'intro.subtitle': 'Ogni paese, una dashboard.',
     'intro.body': 'Meteo, cambi, avvisi e info locali per 250 paesi.',
     'intro.cta': 'Inizia',
@@ -1067,7 +1067,7 @@ const MESSAGES = {
     'guardian.notifTestBody': 'Avviso di prova — tutto funziona. Riceverai una notifica quando entrerai in un nuovo paese.',
   },
   fr: {
-    'app.title': 'Tableau de Bord Voyages Global',
+    'app.title': 'HolyTravel',
     'app.subtitle': '250 pays · météo, devises et avis en direct',
     'app.aiCurated': 'curaté',
     'selector.loading': 'Chargement des pays…',
@@ -1082,8 +1082,8 @@ const MESSAGES = {
     'empty.hint': 'Ou recherchez dans le menu déroulant ci-dessus. La première visite de chaque pays génère son guide de voyage.',
     // Intro / écran d'accueil
     'intro.badge': '250 pays · 4 langues · données en direct',
-    'intro.title1': 'Tableau de Bord',
-    'intro.title2': 'Voyages Global',
+    'intro.title1': 'HolyTravel',
+    'intro.title2': '',
     'intro.subtitle': 'Chaque pays, un tableau de bord.',
     'intro.body': 'Météo, taux de change, avis et infos locales pour 250 pays.',
     'intro.cta': 'Commencer',

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 /** PWA manifest — served at /manifest.webmanifest (linked from layout.tsx). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Global Travel Dashboard",
-    short_name: "Travel Dashboard",
+    name: "HolyTravel",
+    short_name: "HolyTravel",
     description:
       "Live weather, exchange rates, travel advisories, earthquakes and AI-written travel briefs for 250 countries — all in one dashboard.",
     start_url: "/",
