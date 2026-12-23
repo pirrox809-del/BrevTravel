@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { getPerformanceProfile } from '@/lib/performance-mode';
 
 /**
  * NeuralNoise — WebGL shader background.
@@ -30,9 +31,7 @@ import { useEffect, useRef } from 'react';
  * 5. Debounced resize: mobile URL bars fire resize during scroll.
  */
 
-/** Target frame rate for the ambient animation (desktop only). */
-const TARGET_FPS = 30;
-const FRAME_BUDGET_MS = 1000 / TARGET_FPS;
+/** Ambient animation budget; the actual FPS is read from the active profile. */
 
 /** Coarse pointer = touch-primary device (phones/tablets). */
 function isCoarsePointer(): boolean {
@@ -196,15 +195,20 @@ export function NeuralNoise({
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 
-  /** Desktop loop — throttled to ~30fps. */
+  /** Desktop loop — throttles itself to the current energy profile. */
   const render = () => {
     const gl = glRef.current;
     if (!gl) return;
     rafRef.current = requestAnimationFrame(render);
+    if (document.hidden) return;
+
+    const profile = getPerformanceProfile();
+    if (profile.reducedMotion) return;
+
+    const frameBudget = 1000 / profile.fps;
     const now = performance.now();
-    if (now - lastDrawRef.current < FRAME_BUDGET_MS) return;
+    if (now - lastDrawRef.current < frameBudget) return;
     lastDrawRef.current = now;
-    // 0.36 at 30fps ≈ the same follow time-constant as 0.2 at 60fps.
     pointer.current.x += (pointer.current.tX - pointer.current.x) * 0.36;
     pointer.current.y += (pointer.current.tY - pointer.current.y) * 0.36;
     drawFrame();
@@ -214,10 +218,10 @@ export function NeuralNoise({
     const canvasEl = canvasRef.current;
     const gl = glRef.current;
     if (!canvasEl || !gl) return;
-    // Cap the backing-buffer resolution: phones render at 1× CSS pixels,
-    // desktops at ≤1.5× — the smooth noise upscale is indistinguishable.
-    const maxDpr = isCoarsePointer() ? 1 : 1.5;
-    const devicePixelRatio = Math.min(window.devicePixelRatio || 1, maxDpr);
+    // Profile-aware backing-buffer resolution: 1× on battery saver/coarse
+    // pointers, 1.5× for normal desktop rendering.
+    const profile = getPerformanceProfile();
+    const devicePixelRatio = Math.min(window.devicePixelRatio || 1, profile.dprCap);
     canvasEl.width = Math.max(1, Math.round(window.innerWidth * devicePixelRatio));
     canvasEl.height = Math.max(1, Math.round(window.innerHeight * devicePixelRatio));
     if (uniformsRef.current.u_ratio) {
@@ -266,10 +270,13 @@ export function NeuralNoise({
     };
     window.addEventListener('resize', resizeListener);
 
+    const profile = getPerformanceProfile();
     if (coarse) {
-      // ── MOBILE LITE: one static frame, centred pointer falloff so the
-      // pattern stays symmetric. No rAF loop, no pointer listeners —
-      // zero continuous GPU/CPU cost for the whole session.
+      // Mobile keeps a static frame to protect phone batteries.
+      pointer.current.x = window.innerWidth / 2;
+      pointer.current.y = window.innerHeight / 2;
+      drawFrame();
+    } else if (profile.reducedMotion) {
       pointer.current.x = window.innerWidth / 2;
       pointer.current.y = window.innerHeight / 2;
       drawFrame();

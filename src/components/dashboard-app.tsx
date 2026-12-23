@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { recordVisit } from '@/lib/passport';
+import { subscribePerformanceMode } from '@/lib/performance-mode';
 import { useT, useLanguage } from '@/components/language-provider';
 import { useFavorites } from '@/components/favorites-provider';
 import { useCountryList } from '@/hooks/use-country';
@@ -132,6 +133,11 @@ export function DashboardApp() {
 }
 
 function DashboardAppInner() {
+  // Automatically switches to a lower GPU/animation budget while the laptop
+  // is unplugged and the battery is low. Switching charging state updates the
+  // document attribute without remounting or changing app data/UI.
+  useEffect(() => subscribePerformanceMode(() => {}), []);
+
   const params = useSearchParams();
   const t = useT();
   const initialCountry = params.get('c')?.toUpperCase() ?? null;

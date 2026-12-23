@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useMemo } from "react"
 import createGlobe from "cobe"
+import { getPerformanceProfile } from "@/lib/performance-mode"
 
 interface CdnMarker {
   id: string
@@ -150,11 +151,12 @@ export function GlobeCdn({
       // Mobile GPU budget: fewer dot samples + capped pixel ratio. On a
       // 256–320px globe the density difference is imperceptible.
       const coarse = isCoarsePointer()
+      const profile = getPerformanceProfile()
       globe = createGlobe(canvas, {
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2),
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, profile.dprCap),
       width, height: width,
       phi: 0, theta: 0.2, dark: 0, diffuse: 1.5,
-      mapSamples: coarse ? 10000 : 16000, mapBrightness: 10,
+      mapSamples: profile.mapSamples, mapBrightness: 10,
       baseColor: [1, 1, 1],
       markerColor: [0, 0, 0],
       glowColor: [0.94, 0.93, 0.91],
@@ -170,7 +172,12 @@ export function GlobeCdn({
     let lastT = 0
     function animate(ts: number) {
       animationId = requestAnimationFrame(animate)
-      if (coarse && ts - lastT < 33) return
+      if (document.hidden) return
+
+      const profile = getPerformanceProfile()
+      if (profile.reducedMotion) return
+      if (profile.batterySaver && ts - lastT < 50) return
+      if (profile.coarsePointer && ts - lastT < 33) return
       lastT = ts
       if (!isPausedRef.current) phi += coarse ? speed * 2 : speed
       globe!.update({
