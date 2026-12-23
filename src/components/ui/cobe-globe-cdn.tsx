@@ -176,7 +176,6 @@ export function GlobeCdn({
 
       const profile = getPerformanceProfile()
       if (profile.reducedMotion) return
-      if (profile.batterySaver && ts - lastT < 50) return
       if (profile.coarsePointer && ts - lastT < 33) return
       lastT = ts
       if (!isPausedRef.current) phi += coarse ? speed * 2 : speed

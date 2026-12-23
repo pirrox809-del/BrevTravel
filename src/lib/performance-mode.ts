@@ -35,7 +35,7 @@ export function getPerformanceProfile(): PerformanceProfile {
     coarsePointer,
     reducedMotion,
     dprCap: batterySaver || coarsePointer ? 1 : 1.5,
-    fps: batterySaver ? 20 : 30,
+    fps: 30,
     mapSamples: batterySaver ? 8000 : coarsePointer ? 8000 : 16000,
   };
 }
