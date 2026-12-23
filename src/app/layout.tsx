@@ -49,14 +49,14 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "HolyTravel — 250 countries, one view",
+  title: "BrevTravel — 250 countries, one view",
   description:
     "Live weather, exchange rates, travel advisories, earthquakes and AI-written travel briefs for 250 countries — all in one dashboard.",
   keywords: [
     "travel", "dashboard", "countries", "weather", "exchange rates",
     "travel advisory", "3d globe", "ai travel", "world data",
   ],
-  authors: [{ name: "HolyTravel" }],
+  authors: [{ name: "BrevTravel" }],
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -74,13 +74,13 @@ export const metadata: Metadata = {
     // Content extends under the status bar (with viewport-fit=cover);
     // safe-area padding keeps the intro controls clear of the clock/battery.
     statusBarStyle: "black-translucent",
-    title: "HolyTravel",
+    title: "BrevTravel",
   },
   openGraph: {
     type: "website",
     url: SITE_URL,
-    siteName: "HolyTravel",
-    title: "HolyTravel — 250 countries, one view",
+    siteName: "BrevTravel",
+    title: "BrevTravel — 250 countries, one view",
     description:
       "Live weather, exchange rates, travel advisories and AI-written travel briefs for 250 countries.",
     images: [
@@ -88,13 +88,13 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1440,
         height: 720,
-        alt: "HolyTravel — 250 countries, live data, AI powered",
+        alt: "BrevTravel — 250 countries, live data, AI powered",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "HolyTravel — 250 countries, one view",
+    title: "BrevTravel — 250 countries, one view",
     description:
       "Live weather, exchange rates, travel advisories and AI-written travel briefs for 250 countries.",
     images: ["/og-image.png"],

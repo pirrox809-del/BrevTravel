@@ -1,6 +1,6 @@
 <div align="center">
 
-# HolyTravel
+# BrevTravel
 
 **250 countries. One page. Zero cold starts.**
 
@@ -21,7 +21,7 @@ Live weather, exchange rates, travel advisories, earthquakes and World Bank econ
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/02-globe.png" alt="HolyTravel — animated 3D globe with country search" width="880" />
+  <img src="docs/screenshots/02-globe.png" alt="BrevTravel — animated 3D globe with country search" width="880" />
 </p>
 
 ## What's new
@@ -263,7 +263,7 @@ If this project taught you something, inspired your own build, or you just like 
 <details>
 <summary>Documentazione in italiano</summary>
 
-### HolyTravel
+### BrevTravel
 
 Dashboard di viaggio per **250 paesi — nessuno escluso**. Meteo live, tassi di cambio, avvisi di viaggio, terremoti e dati economici in una sola pagina, insieme a una guida scritta dall'AI — panoramica, cultura, cibo, luoghi, prezzi — generata al primo accesso e salvata nel database. Con in più: *Paese sorpresa*, *Quiz globo* e *Duello paesi*.
 
