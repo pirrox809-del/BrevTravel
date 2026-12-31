@@ -35,8 +35,8 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
+import { isContentIncomplete } from '@/lib/content-completeness';
 import { getWeather, describeWeatherCode } from '@/lib/external/open-meteo';
 import { convertCurrency } from '@/lib/external/frankfurter';
 import { getAdvisory } from '@/lib/external/travel-advisory';
@@ -44,6 +44,13 @@ import { getCountryPhotos } from '@/lib/external/wikipedia-images';
 import { getEconomyData } from '@/lib/external/worldbank';
 import { getEarthquakeData } from '@/lib/external/usgs';
 import type { AggregatedCountry, CountryDynamic, CountryStatic } from '@/lib/types';
+import {
+  applyGapFills,
+  countryInclude,
+  fetchJsonSoft,
+  fetchTextRetry,
+  type DbCountry,
+} from './export-fills';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config
@@ -52,8 +59,12 @@ const DATA_DIR = path.join(process.cwd(), 'public', 'data');
 const COUNTRY_DIR = path.join(DATA_DIR, 'countries');
 const DR5HN_URL =
   'https://raw.githubusercontent.com/dr5hn/countries-states-cities-database/master/json/countries.json';
+// NOTE: wealthly/sdata-countries switched its default branch main → master in
+// late 2026. The old /main/dist/data.json URL 404s — which is why the nightly
+// "Sync country data" workflow failed on every run (the export crashed before
+// baking anything) and public/data was never committed.
 const SDATA_URL =
-  'https://raw.githubusercontent.com/wealthly/sdata-countries/main/dist/data.json';
+  'https://raw.githubusercontent.com/wealthly/sdata-countries/master/dist/data.json';
 const LIVE = process.argv.includes('--live');
 const CONCURRENCY = 16;
 
@@ -92,9 +103,6 @@ interface SdataEntry {
   population?: number | null;
 }
 
-// ── Prisma row with relations (same include as the runtime aggregator) ──────
-const countryInclude = { content: true, foods: true, pois: true, priceEstimate: true } as const;
-type DbCountry = Prisma.CountryGetPayload<{ include: typeof countryInclude }>;
 
 // ── Baked payload = AggregatedCountry + static-layer markers ────────────────
 type BakedPayload = Omit<AggregatedCountry, 'meta'> & {
@@ -121,12 +129,6 @@ interface LiteItem {
 // ─────────────────────────────────────────────────────────────────────────────
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────────────
-async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to download ${url} — HTTP ${res.status}`);
-  return res.text();
-}
-
 /** wealthly/sdata-countries dist/data.json starts with a UTF-8 BOM. */
 function stripBom(text: string): string {
   return text.replace(/^\uFEFF/, '');
@@ -173,8 +175,8 @@ function parseLanguages(json: string | null): { code: string; name: string }[] {
 function parseCurrencies(json: string | null): { code: string; name: string; symbol: string | null }[] {
   if (!json) return [];
   try {
-    const map = JSON.parse(json) as Record<string, { name: string; symbol?: string }>;
-    return Object.entries(map).map(([code, v]) => ({ code, name: v.name, symbol: v.symbol ?? null }));
+    const map = JSON.parse(json) as Record<string, { name?: string; symbol?: string }>;
+    return Object.entries(map).map(([code, v]) => ({ code, name: v.name ?? code, symbol: v.symbol ?? null }));
   } catch {
     return [];
   }
@@ -448,25 +450,49 @@ async function main() {
   console.log(`[export] starting — live=${LIVE} concurrency=${LIVE ? CONCURRENCY : 1}`);
   fs.mkdirSync(COUNTRY_DIR, { recursive: true });
 
-  // 1. Download the two datasets (sdata ships a UTF-8 BOM — strip it).
-  const [dr5hnText, sdataText] = await Promise.all([fetchText(DR5HN_URL), fetchText(SDATA_URL)]);
-  const dr5hn = JSON.parse(dr5hnText) as Dr5hnEntry[];
-  const sdata = JSON.parse(stripBom(sdataText)) as SdataEntry[];
+  // 1. Download the two datasets — FAIL-SOFT: the DB already covers all 250
+  //    countries with full metadata, so a dead dataset URL degrades to a
+  //    thinner merge instead of crashing the whole nightly bake (which is
+  //    exactly what a moved raw.githubusercontent URL did for 23 nights).
+  const dr5hn = (await fetchJsonSoft<Dr5hnEntry[]>(DR5HN_URL, 'dr5hn countries')) ?? [];
+  if (dr5hn.length === 0) console.warn('[export] continuing WITHOUT dr5hn (DB covers all countries)');
+  let sdata: SdataEntry[] = [];
+  const sdataText = await fetchTextRetry(SDATA_URL, 'wealthly sdata-countries', 2);
+  if (sdataText && sdataText.length > 0) {
+    try {
+      sdata = JSON.parse(stripBom(sdataText)) as SdataEntry[];
+    } catch (e) {
+      console.warn('[export] sdata parse failed:', e instanceof Error ? e.message : e);
+    }
+  }
+  if (sdata.length === 0) console.warn('[export] continuing WITHOUT sdata (it only fills capital/area gaps)');
   console.log(`[export] datasets — dr5hn=${dr5hn.length} sdata=${sdata.length}`);
 
   const dr5hnByCode = new Map(dr5hn.filter((e) => e.iso2).map((e) => [e.iso2!.toUpperCase(), e]));
   const sdataByCode = new Map(sdata.filter((e) => e.alpha2Code).map((e) => [e.alpha2Code!.toUpperCase(), e]));
 
   // 2. Local DB (AI briefs, foods, POIs, prices).
-  const rows = await db.country.findMany({ include: countryInclude });
+  let rows = await db.country.findMany({ include: countryInclude });
   const rowsByCode = new Map(rows.map((r) => [r.code, r]));
   console.log(`[export] DB countries=${rows.length} (with AI content=${rows.filter((r) => r.content).length})`);
 
-  // 3. Union of all codes across the three sources.
+  // 3. Fill blank categories from real web sources (iptv-org, Wikipedia
+  //    Speedtest, World Bank, Open-Meteo, USGS, Wikidata) and persist the
+  //    fills into the committed DB, so both the live API and the baked JSON
+  //    serve complete categories.
+  const fillStats = await applyGapFills(rows, LIVE);
+  if (fillStats.updatedCountries > 0) {
+    // Re-read: the rows now carry the filled fields.
+    rows = await db.country.findMany({ include: countryInclude });
+    rows.forEach((r) => rowsByCode.set(r.code, r));
+    console.log('[export] DB re-read after gap fill');
+  }
+
+  // 4. Union of all codes across the three sources.
   const codes = new Set<string>([...rowsByCode.keys(), ...dr5hnByCode.keys(), ...sdataByCode.keys()]);
   console.log(`[export] merged universe: ${codes.size} countries`);
 
-  // 4. Light list + per-country statics.
+  // 5. Light list + per-country statics.
   const lite: LiteItem[] = [];
   const statics: { code: string; static: CountryStatic; contentLanguage: string | null; contentStale: boolean }[] = [];
   for (const code of codes) {
@@ -475,14 +501,14 @@ async function main() {
     const d = dr5hnByCode.get(code) ?? null;
     const st = buildCountryStatic(row, s, d);
     if (!st) continue;
-    // Mirrors loadStatic()'s staleness heuristic in aggregate.ts: content
-    // generated before the extended fields (internetQuality etc.) existed.
+    // Mirrors loadStatic()'s staleness heuristic in aggregate.ts: blank-aware
+    // (empty strings count as missing — see src/lib/content-completeness.ts).
     const content = row?.content ?? null;
     statics.push({
       code,
       static: st,
       contentLanguage: content?.contentLanguage ?? null,
-      contentStale: !content || content.internetQuality == null,
+      contentStale: isContentIncomplete(content),
     });
     lite.push(buildLiteItem(d, st));
   }
@@ -539,6 +565,13 @@ async function main() {
     countries: statics.length,
     liteCount: lite.length,
     withContent: statics.filter((e) => e.static.content).length,
+    withCompleteContent: statics.filter((e) => !e.contentStale).length,
+    gapFill: {
+      countriesNeedingFill: fillStats.countriesNeedingFill,
+      updatedCountries: fillStats.updatedCountries,
+      fields: fillStats.fields,
+      stillIncomplete: fillStats.stillIncomplete,
+    },
     failed,
   });
 
@@ -551,6 +584,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error('[export] fatal:', e);
+  console.error('[export] FATAL:', e);
   process.exit(1);
 });
