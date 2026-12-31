@@ -18,11 +18,13 @@
  *  4. CACHING: dynamic data is cached inside each external client (weather
  *     20m, fx 6h, advisory 12h). Static content is "cached forever" in the DB.
  *  5. The whole aggregated result is NOT cached as a blob: we want the
- *     dynamic parts to refresh at their own TTLs. This is the right
- *     granularity — caching the whole blob would freeze stale weather.
+ *     dynamic parts to refresh at their own TTLs. Static content is "cached
+ *     forever" in the DB. This is the right granularity — caching the whole
+ *     blob would freeze stale weather.
  */
 import { db } from '@/lib/db';
 import { cache } from '@/lib/cache';
+import { isContentIncomplete } from '@/lib/content-completeness';
 import { getWeather, describeWeatherCode } from '@/lib/external/open-meteo';
 import { convertCurrency } from '@/lib/external/frankfurter';
 import { getAdvisory } from '@/lib/external/travel-advisory';
@@ -30,6 +32,7 @@ import { generateCountryPayload, persistCountryPayload } from '@/lib/external/ll
 import { getCountryPhotos } from '@/lib/external/wikipedia-images';
 import { getEconomyData } from '@/lib/external/worldbank';
 import { getEarthquakeData } from '@/lib/external/usgs';
+import { isZaiConfigured } from '@/lib/zai';
 import { LOCALE_NATIVE, DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import type { AggregatedCountry, CountryStatic, CountryDynamic } from '@/lib/types';
 
@@ -135,12 +138,22 @@ async function loadStatic(
   const needsGeneration =
     !country.content ||
     (country.content.contentLanguage ?? 'en') !== locale ||
-    // Stale content: generated before the extended fields were added.
-    // If internetQuality is null, the content is from an older prompt version
-    // and needs regeneration to include ALL fields (emergency, crime, TV, etc.).
-    country.content.internetQuality == null;
+    // Stale content: an older prompt version stored BLANK STRINGS ('') in
+    // the extended fields, which the previous `internetQuality == null`
+    // check silently accepted — so ~31 countries shipped hidden TV /
+    // internet / crime / quality-of-life cards. The blank-aware check
+    // (shared with the static exporter) now catches those rows.
+    isContentIncomplete(country.content);
 
   if (needsGeneration) {
+    // When no LLM credentials are configured (ZAI_API_KEY unset — e.g. a
+    // fresh deploy, or the nightly static bake runner), background
+    // generation can never succeed: do NOT trigger it and do NOT report
+    // contentGenerating, or the frontend spins on a "Generating…" banner
+    // forever. Serve whatever content we have, complete or not.
+    if (!isZaiConfigured()) {
+      return { staticData: toDto(country), justGenerated: false, contentGenerating: false };
+    }
     // Fire-and-forget: start generation in the background, return immediately.
     triggerGeneration(country, locale);
     // Return what we have (metadata + old content if exists) WITHOUT blocking.
