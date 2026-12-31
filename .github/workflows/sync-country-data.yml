@@ -4,6 +4,16 @@ on:
   schedule:
     - cron: '30 4 * * *'
   workflow_dispatch:
+  # Re-bake whenever the exporter itself changes (e.g. new fill sources).
+  # The bot's own commits only touch public/data + db/custom.db, which do
+  # NOT match this path filter — no run loop.
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/export-static-data.ts'
+      - 'scripts/export-fills.ts'
+      - 'src/lib/content-completeness.ts'
+      - '.github/workflows/sync-country-data.yml'
 
 permissions:
   contents: write
@@ -15,11 +25,16 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       DATABASE_URL: file:../db/custom.db
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          # Full history so the pre-push rebase can work if main moved
+          # while the bake was running (~10 min window).
+          fetch-depth: 0
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -37,10 +52,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data
+          # The export also fills blank content categories (TV channels,
+          # internet quality, …) directly into db/custom.db — commit both.
+          git add public/data db/custom.db
           if git diff --cached --quiet; then
             echo "No data changes — nothing to commit."
           else
             git commit -m "chore(data): refresh pre-baked country JSON (nightly sync)"
+            # Rebase on the latest main in case a commit landed while we baked.
+            git pull --rebase origin main
             git push
           fi
