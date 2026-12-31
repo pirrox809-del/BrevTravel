@@ -232,6 +232,16 @@ export function createOpenAiCompatClient(config: ZaiEnvConfig): ZaiClient {
 }
 
 /**
+ * Sync availability probe: is an LLM key configured at all?
+ * Used by the aggregator to decide whether background content generation is
+ * possible — when this is false, it must not report `contentGenerating` or
+ * the frontend spins on a "Generating…" banner forever.
+ */
+export function isZaiConfigured(): boolean {
+  return !!process.env.ZAI_API_KEY?.trim().replace(/^"|"$/g, '');
+}
+
+/**
  * Get the shared LLM client, or null when no credentials exist.
  * Successful instances are cached for the lifetime of the process.
  */
